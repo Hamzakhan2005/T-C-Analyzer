@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>T&C Risk Analyzer</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="header">
+      <span class="logo">T&amp;C Analyzer</span>
+      <span id="status-dot" class="dot dot-gray"></span>
+    </div>
+
+    <!-- idle state -->
+    <div id="view-idle" class="view">
+      <p id="idle-msg" class="muted">
+        Visit a Terms &amp; Conditions page to analyze it.
+      </p>
+      <button id="btn-analyze" class="btn btn-primary" disabled>
+        Analyze this page
+      </button>
+    </div>
+
+    <!-- loading state -->
+    <div id="view-loading" class="view hidden">
+      <div class="spinner"></div>
+      <p class="muted">Analyzing with AI...</p>
+    </div>
+
+    <!-- result state -->
+    <div id="view-result" class="view hidden">
+      <div id="risk-badge" class="risk-badge"></div>
+      <ul id="summary-list" class="summary-list"></ul>
+      <div id="flags-section" class="flags-section hidden">
+        <p class="flags-title">Risk flags</p>
+        <div id="flags-list"></div>
+      </div>
+      <button id="btn-reanalyze" class="btn btn-secondary">Re-analyze</button>
+    </div>
+
+    <!-- error state -->
+    <div id="view-error" class="view hidden">
+      <p class="error-msg" id="error-text"></p>
+      <button id="btn-retry" class="btn btn-secondary">Try again</button>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

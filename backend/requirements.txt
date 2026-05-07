@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+openai
+langchain
+langchain-openai
+langchain-text-splitters
+supabase
+python-jose[cryptography]
+httpx
+pytest
+pytest-asyncio

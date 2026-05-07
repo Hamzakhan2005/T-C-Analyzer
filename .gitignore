@@ -1,0 +1,98 @@
+# =========================
+# Python / FastAPI
+# =========================
+
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Environment variables
+.env
+.env.*
+
+# Python build files
+build/
+dist/
+*.egg-info/
+
+# Logs
+*.log
+
+# Pytest / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Mypy
+.mypy_cache/
+
+# Ruff
+.ruff_cache/
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# =========================
+# FastAPI specific
+# =========================
+
+# SQLite DB
+*.db
+*.sqlite3
+
+# Uploaded files
+uploads/
+
+# Temporary files
+tmp/
+temp/
+
+# =========================
+# Node / Extension Frontend
+# =========================
+
+node_modules/
+
+# Package locks (optional)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# Build outputs
+dist/
+build/
+
+# Cache
+.cache/
+
+# =========================
+# Chrome Extension
+# =========================
+
+# Extension packaged files
+*.crx
+*.pem
+*.zip
+
+# Generated artifacts
+out/
+
+# =========================
+# Misc
+# =========================
+
+*.swp
+*.swo
+*.bak
