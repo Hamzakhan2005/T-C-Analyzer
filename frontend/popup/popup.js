@@ -1,4 +1,4 @@
-// popup.js — fixed version using storage polling instead of runtime messages
+// popup.js — T&C Risk Analyzer v2 — Multi-Agent Dashboard
 
 const views = {
   idle: document.getElementById("view-idle"),
@@ -6,33 +6,33 @@ const views = {
   result: document.getElementById("view-result"),
   error: document.getElementById("view-error"),
 };
-const statusDot = document.getElementById("status-dot");
+
+const statusPill = document.getElementById("status-pill");
+const statusLabel = document.getElementById("status-label");
 const idleMsg = document.getElementById("idle-msg");
 const btnAnalyze = document.getElementById("btn-analyze");
 const btnReanalyze = document.getElementById("btn-reanalyze");
 const btnRetry = document.getElementById("btn-retry");
-const riskBadge = document.getElementById("risk-badge");
-const summaryList = document.getElementById("summary-list");
-const flagsSection = document.getElementById("flags-section");
-const flagsList = document.getElementById("flags-list");
-const errorText = document.getElementById("error-text");
 
 let pollInterval = null;
+
+// ── Helpers ───────────────────────────────────────────────────────
 
 function showView(name) {
   Object.values(views).forEach((v) => v.classList.add("hidden"));
   views[name].classList.remove("hidden");
 }
 
-function setDot(state) {
-  statusDot.className =
-    "dot " +
-    ({
-      idle: "dot-gray",
-      tc: "dot-green",
-      loading: "dot-yellow",
-      error: "dot-red",
-    }[state] || "dot-gray");
+function setStatus(state) {
+  const states = {
+    idle: { cls: "status-idle", label: "Idle" },
+    tc: { cls: "status-tc", label: "TC Detected" },
+    loading: { cls: "status-loading", label: "Analyzing" },
+    error: { cls: "status-error", label: "Error" },
+  };
+  const s = states[state] || states.idle;
+  statusPill.className = "status-pill " + s.cls;
+  statusLabel.textContent = s.label;
 }
 
 async function getActiveTab() {
@@ -40,15 +40,22 @@ async function getActiveTab() {
   return tab;
 }
 
-// ── Init ──────────────────────────────────────────────────────────────────────
+function scoreColor(score) {
+  if (score >= 70) return "var(--high)";
+  if (score >= 40) return "var(--med)";
+  return "var(--low)";
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+
 async function init() {
   const tab = await getActiveTab();
 
-  // clear any stale pending flags from previous sessions
+  // clear stale pending flags
   await chrome.storage.local.remove(`pending_${tab.id}`);
   await chrome.storage.local.remove(`error_${tab.id}`);
 
-  // check chrome.storage for an existing result for this tab's URL
+  // check for cached result
   const stored = await chrome.storage.local.get(`result_${tab.url}`);
   const existing = stored[`result_${tab.url}`];
   if (existing) {
@@ -56,40 +63,41 @@ async function init() {
     return;
   }
 
-  // ask content script to detect the page
+  // detect page
   try {
     const response = await chrome.tabs.sendMessage(tab.id, {
       type: "CHECK_PAGE",
     });
     if (response?.detection?.isTC) {
-      setDot("tc");
+      setStatus("tc");
       idleMsg.textContent = "T&C page detected — ready to analyze.";
       btnAnalyze.disabled = false;
     } else {
-      setDot("idle");
-      idleMsg.textContent = "No Terms & Conditions detected on this page.";
+      setStatus("idle");
+      idleMsg.textContent = "Navigate to a Terms & Conditions page to begin.";
       btnAnalyze.disabled = true;
     }
   } catch {
-    setDot("idle");
+    setStatus("idle");
     idleMsg.textContent = "Cannot analyze this page.";
   }
 
   showView("idle");
 }
-// ── Start analysis ────────────────────────────────────────────────────────────
+
+// ── Analysis ──────────────────────────────────────────────────────
+
 btnAnalyze.addEventListener("click", startAnalysis);
 btnReanalyze.addEventListener("click", startAnalysis);
 btnRetry.addEventListener("click", startAnalysis);
 
 async function startAnalysis() {
   const tab = await getActiveTab();
-
-  // clear old result for this URL
   await chrome.storage.local.remove(`result_${tab.url}`);
 
   showView("loading");
-  setDot("loading");
+  setStatus("loading");
+  animateAgentLoader();
 
   try {
     const extracted = await chrome.tabs.sendMessage(tab.id, {
@@ -100,38 +108,62 @@ async function startAnalysis() {
     if (extracted.wordCount < 50)
       throw new Error("Not enough text found on this page.");
 
-    // mark as pending so reopening popup shows loading
     await chrome.storage.local.set({ [`pending_${tab.id}`]: true });
 
-    // send to background
     chrome.runtime.sendMessage({
       type: "ANALYZE_REQUEST",
       url: extracted.url,
       text: extracted.text,
-      tabId: tab.id, // pass tabId so background can clear pending
+      tabId: tab.id,
     });
 
-    // start polling storage for result
     startPolling(tab);
   } catch (err) {
     showError(err.message);
   }
 }
 
-// ── Poll chrome.storage for result ───────────────────────────────────────────
+// ── Agent loader animation ────────────────────────────────────────
+
+function animateAgentLoader() {
+  const agents = ["ag-financial", "ag-privacy", "ag-legal", "ag-compliance"];
+  agents.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.remove("active", "done");
+    }
+  });
+
+  let i = 0;
+  const interval = setInterval(() => {
+    if (i > 0) {
+      const prev = document.getElementById(agents[i - 1]);
+      if (prev) {
+        prev.classList.remove("active");
+        prev.classList.add("done");
+      }
+    }
+    if (i < agents.length) {
+      const curr = document.getElementById(agents[i]);
+      if (curr) curr.classList.add("active");
+      i++;
+    } else {
+      clearInterval(interval);
+    }
+  }, 1800);
+}
+
+// ── Poll storage ──────────────────────────────────────────────────
+
 function startPolling(tab) {
   if (pollInterval) clearInterval(pollInterval);
-
   let attempts = 0;
-  const MAX_ATTEMPTS = 60; // 60 x 1s = 60 second timeout
 
   pollInterval = setInterval(async () => {
     attempts++;
 
-    // check for result
     const stored = await chrome.storage.local.get(`result_${tab.url}`);
     const result = stored[`result_${tab.url}`];
-
     if (result) {
       clearInterval(pollInterval);
       await chrome.storage.local.remove(`pending_${tab.id}`);
@@ -139,7 +171,6 @@ function startPolling(tab) {
       return;
     }
 
-    // check for error
     const errStored = await chrome.storage.local.get(`error_${tab.id}`);
     const err = errStored[`error_${tab.id}`];
     if (err) {
@@ -150,8 +181,7 @@ function startPolling(tab) {
       return;
     }
 
-    // timeout
-    if (attempts >= MAX_ATTEMPTS) {
+    if (attempts >= 90) {
       clearInterval(pollInterval);
       await chrome.storage.local.remove(`pending_${tab.id}`);
       showError("Analysis timed out. Please try again.");
@@ -159,16 +189,55 @@ function startPolling(tab) {
   }, 1000);
 }
 
-// ── Render result ─────────────────────────────────────────────────────────────
+// ── Render result ─────────────────────────────────────────────────
+
 function renderResult(data, fromCache) {
+  // ── Trust ring ──
+  const trustScore = data.trust_score ?? 50;
+  const trustEl = document.getElementById("trust-number");
+  const arc = document.getElementById("trust-arc");
+  const circumference = 213.6;
+
+  trustEl.textContent = trustScore;
+  trustEl.style.color = scoreColor(100 - trustScore);
+
+  setTimeout(() => {
+    const offset = circumference - (trustScore / 100) * circumference;
+    arc.style.strokeDashoffset = offset;
+    arc.style.stroke = scoreColor(100 - trustScore);
+  }, 100);
+
+  // ── Risk badge ──
+  const badge = document.getElementById("risk-badge");
   const EMOJI = { HIGH: "🔴", MEDIUM: "🟡", LOW: "🟢" };
   const LABEL = { HIGH: "High Risk", MEDIUM: "Medium Risk", LOW: "Low Risk" };
+  badge.textContent = `${EMOJI[data.risk_level]} ${LABEL[data.risk_level]}`;
+  badge.className = `risk-badge risk-${data.risk_level}`;
 
-  riskBadge.textContent = `${EMOJI[data.risk_level]}  ${
-    LABEL[data.risk_level]
-  }`;
-  riskBadge.className = `risk-badge risk-${data.risk_level}`;
+  // ── Recommendation ──
+  const rec = document.getElementById("recommendation-text");
+  rec.textContent = data.recommendation || "";
 
+  // ── Agent score bars ──
+  const agents = ["financial", "privacy", "legal", "compliance"];
+  agents.forEach((agent) => {
+    const score = data.agent_scores?.[agent] ?? 0;
+    const bar = document.getElementById(`bar-${agent}`);
+    const val = document.getElementById(`val-${agent}`);
+    if (bar) {
+      bar.style.background = scoreColor(score);
+      setTimeout(() => {
+        bar.style.width = score + "%";
+      }, 150);
+    }
+    if (val) {
+      val.textContent = score;
+      val.style.color = scoreColor(score);
+    }
+  });
+
+  // ── Summary ──
+  const summaryList = document.getElementById("summary-list");
   summaryList.innerHTML = "";
   (data.summary || []).forEach((point) => {
     const li = document.createElement("li");
@@ -176,19 +245,28 @@ function renderResult(data, fromCache) {
     summaryList.appendChild(li);
   });
 
-  const existingPill = document.querySelector(".cached-pill");
-  if (existingPill) existingPill.remove();
-  if (fromCache) {
-    const pill = document.createElement("p");
-    pill.className = "cached-pill";
-    pill.textContent = "⚡ Cached result";
-    summaryList.after(pill);
+  // ── Major concerns ──
+  const concernsSection = document.getElementById("concerns-section");
+  const concernsList = document.getElementById("concerns-list");
+  const concerns = data.major_concerns || [];
+  if (concerns.length > 0) {
+    concernsSection.classList.remove("hidden");
+    concernsList.innerHTML = "";
+    concerns.forEach((c) => {
+      const div = document.createElement("div");
+      div.className = "concern-item";
+      div.textContent = c;
+      concernsList.appendChild(div);
+    });
   }
 
-  flagsList.innerHTML = "";
+  // ── Flags ──
+  const flagsSection = document.getElementById("flags-section");
+  const flagsList = document.getElementById("flags-list");
   const flags = data.flags || [];
   if (flags.length > 0) {
     flagsSection.classList.remove("hidden");
+    flagsList.innerHTML = "";
     flags.forEach((flag) => {
       const card = document.createElement("div");
       card.className = "flag-card";
@@ -197,24 +275,32 @@ function renderResult(data, fromCache) {
           <span class="flag-type flag-${
             flag.severity
           }">${flag.risk_type.replace(/_/g, " ")}</span>
+          <span class="flag-sev">${flag.severity}</span>
         </div>
-        <div class="flag-clause">"${flag.clause}"</div>
+        <div class="flag-clause">${flag.clause}</div>
         <div class="flag-explanation">${flag.explanation}</div>
       `;
       flagsList.appendChild(card);
     });
-  } else {
-    flagsSection.classList.add("hidden");
   }
 
-  setDot("tc");
+  // ── Cached pill ──
+  const cachedPill = document.getElementById("cached-pill");
+  if (fromCache) cachedPill.classList.remove("hidden");
+  else cachedPill.classList.add("hidden");
+
+  setStatus("tc");
   showView("result");
 }
 
+// ── Error ─────────────────────────────────────────────────────────
+
 function showError(msg) {
-  errorText.textContent = msg || "Something went wrong. Please try again.";
-  setDot("error");
+  document.getElementById("error-text").textContent =
+    msg || "Something went wrong.";
+  setStatus("error");
   showView("error");
 }
 
+// ── Boot ──────────────────────────────────────────────────────────
 init();
