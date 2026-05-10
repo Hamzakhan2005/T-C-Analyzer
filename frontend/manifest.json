@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "AI-powered Terms & Conditions risk analyzer",
 
-  "permissions": ["activeTab", "scripting", "storage", "alarms"],
+  "permissions": ["activeTab", "scripting", "storage", "tabs"],
 
   "host_permissions": ["<all_urls>"],
 

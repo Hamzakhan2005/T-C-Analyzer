@@ -51,11 +51,7 @@ function scoreColor(score) {
 async function init() {
   const tab = await getActiveTab();
 
-  // clear stale pending flags
-  await chrome.storage.local.remove(`pending_${tab.id}`);
-  await chrome.storage.local.remove(`error_${tab.id}`);
-
-  // check for cached result
+  // if result already exists — show it instantly
   const stored = await chrome.storage.local.get(`result_${tab.url}`);
   const existing = stored[`result_${tab.url}`];
   if (existing) {
@@ -63,14 +59,24 @@ async function init() {
     return;
   }
 
-  // detect page
+  // if auto-analysis is running in background — show loading and poll
+  const pending = await chrome.storage.local.get(`pending_${tab.id}`);
+  if (pending[`pending_${tab.id}`]) {
+    showView("loading");
+    setStatus("loading");
+    animateAgentLoader();
+    startPolling(tab);
+    return;
+  }
+
+  // check if it's a TC page
   try {
     const response = await chrome.tabs.sendMessage(tab.id, {
       type: "CHECK_PAGE",
     });
     if (response?.detection?.isTC) {
       setStatus("tc");
-      idleMsg.textContent = "T&C page detected — ready to analyze.";
+      idleMsg.textContent = "T&C page detected — analyzing automatically...";
       btnAnalyze.disabled = false;
     } else {
       setStatus("idle");
