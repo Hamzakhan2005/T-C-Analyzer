@@ -30,6 +30,7 @@ async def analyze(
     try:
         # 1. cache check
         cached = await cache_service.get(request.url)
+        # cache hit
         if cached:
             return AnalyzeResponse(
                 success=True,
@@ -40,6 +41,10 @@ async def analyze(
                     flags=[RiskFlag(**f) for f in cached.get("flags", [])],
                     cached=True,
                     word_count=word_count,
+                    trust_score=cached.get("trust_score", 0),
+                    recommendation=cached.get("recommendation", ""),
+                    major_concerns=cached.get("major_concerns", []),
+                    agent_scores=cached.get("agent_scores", {}),
                 ),
                 duration_ms=_ms(start),
             )

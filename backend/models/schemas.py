@@ -31,12 +31,17 @@ class AnalyzeRequest(BaseModel):
         return v.strip()
 
 class AnalysisResult(BaseModel):
-    url: str
-    risk_level: Literal["HIGH", "MEDIUM", "LOW"]
-    summary: list[str]       # 3 plain-English bullet points
-    flags: list[RiskFlag]
-    cached: bool = False
-    word_count: int  = 0 
+    url:            str
+    risk_level:     Literal["HIGH", "MEDIUM", "LOW"]
+    summary:        list[str]
+    flags:          list[RiskFlag]
+    cached:         bool = False
+    word_count:     int  = 0
+    # new agentic fields
+    trust_score:    int  = 0
+    recommendation: str  = ""
+    major_concerns: list[str] = []
+    agent_scores:   dict = {}
 
 class AnalyzeResponse(BaseModel):
     success: bool
